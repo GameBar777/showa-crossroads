@@ -5,6 +5,7 @@ import { sfx, sound, setSound, setVolume, setMood, playScene, stopScene } from '
 import { pickSound } from './ui/soundmap';
 import { AUDIO_CREDITS } from './ui/audio-credits';
 import { loadManifest, pickAsset, pictureHtml, clipHtml, url, manifestNow } from './ui/media';
+import { portalLinkHtml, bindPortalLinks } from './ui/portal-link';
 
 const app = document.getElementById('app')!;
 let st: State | null = null;
@@ -38,6 +39,7 @@ function title() {
       ${saved ? `<button class="big" id="cont">▶ 続きから<small>${esc(saved.p.name)}・${fmtShort(saved.date)}</small></button>` : ''}
       <button class="big primary" id="new">新しく始める</button>
       <button class="ghost" id="about">この作品について・出典</button>
+      ${portalLinkHtml('title')}
       <button class="ghost" id="snd0">${sound.on ? '🔊 音あり（タップで消音）' : '🔇 音なし（タップでBGM・効果音を出す）'}</button>
     </div>
     <p class="fine">史実は出典つき。改変は明示。実在人物の台詞は「創作」と表示。<br>戦争の加害と被害を、誇張も美化もせずに描きます。</p>
@@ -46,6 +48,7 @@ function title() {
   if (saved) $('#cont').onclick = () => { sfx.tap(); st = saved; play(); };
   $('#about').onclick = () => panel('about');
   $('#snd0').onclick = () => { setSound(!sound.on); setMood('title'); title(); };
+  bindPortalLinks();
   stopScene(); setMood('title');
 }
 
@@ -140,8 +143,10 @@ function play() {
     </article>`;
   }
   const ch = (c.choices || []).map((x: any) => `<button class="ch ${x.tone}" data-i="${x.i}" ${x.disabled ? 'disabled' : ''}><span class="ic">${x.icon}</span><span class="lb">${esc(x.label)}</span>${x.check ? '<span class="bd" title="能力判定">🎲</span>' : ''}${x.risky ? '<span class="bd risk" title="命の危険">☠</span>' : ''}</button>`).join('');
-  app.innerHTML = `<div class="play mode-${st.mode}">${hud()}<section class="stage">${body}</section><footer class="choices">${ch}</footer></div>`;
+  const portalEnd = kind === 'end' ? portalLinkHtml('ending') : '';
+  app.innerHTML = `<div class="play mode-${st.mode}">${hud()}<section class="stage">${body}</section><footer class="choices">${ch}${portalEnd}</footer></div>`;
   bindTools();
+  bindPortalLinks();
   app.querySelectorAll<HTMLButtonElement>('.ch').forEach(b => (b.onclick = () => onChoice(c, +b.dataset.i!)));
   $('.stage').scrollTop = 0;
 }
@@ -201,7 +206,7 @@ function panel(kind: string) {
       <button class="ghost danger" id="del">この端末のセーブを消してタイトルへ</button>`;
   } else if (kind === 'settings') {
     h = `<h2>設定</h2><label class="toggle"><input type="checkbox" id="snd" ${sound.on ? 'checked' : ''}> 音（BGM・効果音）</label><label class="vol">BGM <input type="range" id="vb" min="0" max="1" step="0.05" value="${sound.bgm}"></label><label class="vol">効果音 <input type="range" id="vs" min="0" max="1" step="0.05" value="${sound.sfx}"></label><label class="toggle"><input type="checkbox" id="rm" ${document.body.classList.contains('calm') ? 'checked' : ''}> 演出を控えめに</label>
-      <p class="fine">史実モード：${st ? (st.histMode === 'fixed' ? '史実固定' : '改変あり（国家モードの決断で分岐）') : '-'}</p><button class="ghost" id="ab">この作品について・出典</button><button class="ghost" id="ttl">タイトルへ戻る</button>`;
+      <p class="fine">史実モード：${st ? (st.histMode === 'fixed' ? '史実固定' : '改変あり（国家モードの決断で分岐）') : '-'}</p>${portalLinkHtml('settings')}<button class="ghost" id="ab">この作品について・出典</button><button class="ghost" id="ttl">タイトルへ戻る</button>`;
   } else if (kind === 'about') {
     const srcs = Object.values<any>(D.sources);
     h = `<h2>この作品について</h2><p>『岐路の十年』は、1936〜1945年の日本を一人の人生として体験する歴史ライフシミュレーションです。</p>
@@ -230,6 +235,7 @@ function panel(kind: string) {
   q('#imp') && ((q('#imp') as HTMLInputElement).onchange = async e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) doImport(await f.text()); });
   q('#imptxt') && (q('#imptxt')!.onclick = () => doImport((q('#txt') as HTMLTextAreaElement).value));
   q('#del') && (q('#del')!.onclick = () => { if (confirm('セーブを消しますか？')) { localStorage.removeItem(KEY); st = null; close(); title(); } });
+  bindPortalLinks();
 }
 
 if (localStorage.getItem('kiro10.calm') === '1') document.body.classList.add('calm');
