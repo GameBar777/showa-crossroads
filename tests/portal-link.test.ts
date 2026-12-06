@@ -6,7 +6,9 @@ import {
 import {
   OFFICIAL_SITE_URL, PORTAL_BTN_TEXT, PORTAL_BTN_ID_TITLE, PORTAL_BTN_ID_ENDING,
   PORTAL_PANEL_LEAD, PORTAL_COPY_OK, PORTAL_COPY_FALLBACK, PORTAL_OPEN_FALLBACK,
-  portalLinkHtml, portalLinkEnabled, portalPanelFirst,
+  HOWTO_GUIDE_URL, HOWTO_BTN_TEXT, HOWTO_BTN_ID_ENDING, HOWTO_PANEL_ID,
+  HOWTO_PANEL_TITLE, HOWTO_PANEL_LEAD,
+  portalLinkHtml, guideLinkHtml, portalLinkEnabled, portalPanelFirst,
 } from '../src/ui/portal-link';
 
 const html = readFileSync('index.html', 'utf8');
@@ -34,6 +36,18 @@ describe('portal link flag', () => {
     expect(portalLinkHtml('title')).toBe('');
     expect(portalLinkHtml('ending')).toBe('');
     expect(portalLinkHtml('settings')).toBe('');
+  });
+
+  it('本家の終章では遊び方ガイドを通常のリンクとして出す', () => {
+    const html = guideLinkHtml();
+    expect(html).toContain('href="' + HOWTO_GUIDE_URL + '"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener"');
+    expect(html).toContain(`id="${HOWTO_BTN_ID_ENDING}"`);
+    expect(html).toContain(HOWTO_BTN_TEXT);
+    expect(html).toMatch(/<a class="big portal-link-btn"/);
+    expect(html).not.toContain('a8.net');
+    expect(html).not.toContain('adsbygoogle');
   });
 });
 
@@ -74,6 +88,24 @@ describe('portal button markup', () => {
   });
 });
 
+describe('how-to-play guide on ending', () => {
+  it('uses the official guide URL, label, and the same panel machinery as the official site button', () => {
+    expect(HOWTO_GUIDE_URL).toBe('https://gamebar777.github.io/guides/showa-crossroads/how-to-play.html');
+    expect(HOWTO_BTN_TEXT).toBe('遊び方ガイド（公式）');
+    expect(HOWTO_BTN_ID_ENDING).toBe('e-guide');
+    expect(HOWTO_PANEL_ID).toBe('howto-panel');
+    expect(HOWTO_PANEL_TITLE).toBe('遊び方ガイド');
+    expect(HOWTO_PANEL_LEAD).toBe('公式サイトの遊び方ガイドです');
+    expect(HOWTO_BTN_TEXT).not.toContain('はこちら');
+    expect(HOWTO_GUIDE_URL).not.toContain('a8');
+    expect(mod).toContain('img/guide-qr.png');
+    expect(mod).toContain('showHowtoPanel()');
+    expect(mod).toContain("if (__PORTAL_PANEL__ || !openPortalUrl(HOWTO_GUIDE_URL)) showHowtoPanel()");
+    expect(mod).toContain(`id="\${HOWTO_BTN_ID_ENDING}"`);
+    expect(ui).toContain('guideLinkHtml()');
+  });
+});
+
 describe('official (GitHub Pages) sources stay unchanged in appearance', () => {
   it('index.html has no portal CTA, keeps GoatCounter, and has no ads or A8', () => {
     expect(html).not.toContain(PORTAL_BTN_TEXT);
@@ -88,6 +120,7 @@ describe('official (GitHub Pages) sources stay unchanged in appearance', () => {
   it('title, ending and settings call the portal helpers', () => {
     expect(ui).toContain("portalLinkHtml('title')");
     expect(ui).toContain("portalLinkHtml('ending')");
+    expect(ui).toContain('guideLinkHtml()');
     expect(ui).toContain("portalLinkHtml('settings')");
     expect(ui).toContain('bindPortalLinks()');
   });
@@ -116,6 +149,7 @@ describe('portal styles and vite config', () => {
     expect(css).toContain('.opanel{');
     expect(css).toContain('user-select:all');
     expect(css).toContain('.portal-link-btn');
+    expect(css).toContain('a.portal-link-btn');
   });
 
   it('portal vite config uses stable CSS/JS filenames', () => {
@@ -123,6 +157,7 @@ describe('portal styles and vite config', () => {
     expect(vite).toContain("entryFileNames: 'assets/index.js'");
     expect(vite).toContain("return 'assets/index.css'");
     expect(vite).toContain("fileName: 'img/official-qr.png'");
+    expect(vite).toContain("fileName: 'img/guide-qr.png'");
     expect(vite).toContain('__PORTAL_PANEL__');
   });
 });

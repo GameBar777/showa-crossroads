@@ -90,9 +90,10 @@ body.calm *,body.calm *::after{animation:none!important;transition:none!importan
 @media (min-width:900px){.play{max-width:760px}.stage{padding:16px 20px}.choices{grid-template-columns:1fr 1fr;padding:12px 20px}}
 .vol{display:flex;align-items:center;gap:.6em;margin:.4em 0}.vol input{flex:1}
 
-/* 配布版の公式サイト案内（本家ビルドではボタン自体が出ない） */
+/* 配布版の公式サイト案内（本家ビルドでは公式サイトボタンは出ない）。終章の遊び方ガイドは本家でも出す。 */
 .title .btns .portal-link-btn{font-weight:700;letter-spacing:.04em}
-.play .choices .portal-link-btn{margin-top:4px}
+.play .choices .portal-link-btn{margin-top:4px;grid-column:1/-1}
+a.portal-link-btn{color:inherit;text-decoration:none;font-weight:700;letter-spacing:.04em}
 .opanel{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
   background:#120c0ccc;padding:10px;box-sizing:border-box}
 .opanel-card{width:min(420px,94vw);max-height:min(560px,92dvh);overflow:auto;margin:0;

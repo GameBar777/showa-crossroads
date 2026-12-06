@@ -35,6 +35,8 @@ export default defineConfig({
       if (!shouldPortalLink()) return;
       const png = readFileSync(resolve('scripts/official-qr.png'));
       this.emitFile({ type: 'asset', fileName: 'img/official-qr.png', source: png });
+      const guide = readFileSync(resolve('scripts/guide-qr.png'));
+      this.emitFile({ type: 'asset', fileName: 'img/guide-qr.png', source: guide });
     } },
     { name: 'portal-extras', transformIndexHtml(html) { return stripPortalExtras(html); } },
   ],

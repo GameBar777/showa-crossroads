@@ -22,10 +22,13 @@ mkdirSync(outDir, { recursive: true });
 const zipName = `showa-crossroads-${target}-${ymd}.zip`;
 const zipPath = join(outDir, zipName);
 
-const qr = join(root, 'scripts/official-qr.png');
-if (!existsSync(qr)) {
-  const r = spawnSync('python3', [join(root, 'scripts/make-official-qr.py')], { cwd: root, stdio: 'inherit' });
-  if (r.status !== 0) process.exit(r.status ?? 1);
+for (const name of ['official-qr.png', 'guide-qr.png']) {
+  const qr = join(root, 'scripts', name);
+  if (!existsSync(qr)) {
+    const r = spawnSync('python3', [join(root, 'scripts/make-official-qr.py')], { cwd: root, stdio: 'inherit' });
+    if (r.status !== 0) process.exit(r.status ?? 1);
+    break;
+  }
 }
 
 const work = mkdtempSync(join(tmpdir(), `showa-${target}-`));
@@ -66,10 +69,12 @@ if (index.includes('goatcounter') || index.includes('gc.zgo.at') || index.includ
   rmSync(work, { recursive: true, force: true });
   process.exit(1);
 }
-if (!existsSync(join(dist, 'img/official-qr.png'))) {
-  console.error('missing img/official-qr.png in portal build');
-  rmSync(work, { recursive: true, force: true });
-  process.exit(1);
+for (const name of ['img/official-qr.png', 'img/guide-qr.png']) {
+  if (!existsSync(join(dist, name))) {
+    console.error('missing', name, 'in portal build');
+    rmSync(work, { recursive: true, force: true });
+    process.exit(1);
+  }
 }
 
 if (existsSync(zipPath)) rmSync(zipPath);

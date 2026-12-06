@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /** Load a PLiCy-style ZIP (or built dir) from a local static server, inside an
  *  iframe sandbox without allow-popups. Assert: title button opens the official
- *  panel on pointerup, copy works, QR renders, window.open is blocked. */
+ *  panel on pointerup, copy works, QR renders, window.open is blocked.
+ *  Then inject a finished-game save, open the ending, and assert the
+ *  how-to-play guide button uses the same panel on pointerup. */
 import { chromium } from '@playwright/test';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, mkdtempSync, rmSync, statSync, writeFileSync, readdirSync } from 'node:fs';
@@ -162,6 +164,7 @@ await page.locator('#windowCanvas').evaluate(el => { el.style.pointerEvents = 'n
 await page.waitForTimeout(500);
 
 await frame.locator('#opanel-copy').click();
+await frame.locator('#opanel-msg').filter({ hasText: /コピーしました|長押し/ }).waitFor({ timeout: 4000 });
 const msg = await frame.locator('#opanel-msg').innerText();
 if (!msg.includes('コピーしました') && !msg.includes('長押し')) {
   throw new Error('unexpected copy feedback: ' + msg);
@@ -197,8 +200,105 @@ if (/a8\.net|adsbygoogle|goatcounter|gc\.zgo\.at/.test(dirty)) {
   throw new Error('portal build still contains ads, A8, or GoatCounter');
 }
 
+const shotDir = existsSync('/workspace/showa-shots') ? '/workspace/showa-shots' : join(root, 'release');
 const shot = join(root, 'release', 'qa-plicy-iframe.png');
+const officialShot = join(shotDir, 'plicy-official-panel.png');
 await page.screenshot({ path: shot, fullPage: false });
+await page.screenshot({ path: officialShot, fullPage: false });
+
+// Close official panel, then jump to the ending via a finished save.
+await frame.locator('#opanel-close').click();
+
+const endingSave = JSON.stringify({
+  app: 'kiro-no-junen',
+  v: 1,
+  st: {
+    v: 1, seed: 1, rng: 1, mode: 'civ', start: 'farm_f', histMode: 'fixed',
+    date: '1947-05-03',
+    p: { name: '山田 花子', sex: 'f', birth: '1915-05-01', bg: 'farm_f', rank: 0, place: '東京', label: '農家' },
+    s: { hp: 80, yen: 50, spirit: 60, bond: 30, rep: 40, consc: 60 },
+    u: null,
+    n: { cab: 45, army: 70, navy: 55, elders: 55, privy: 50, diet: 40, opinion: 50, intl: 40, econ: 50, war: 10 },
+    npcs: {}, kids: [], flags: {}, items: [], fired: {}, histFired: {}, queue: [], tl: [], log: [], lives: [],
+    gen: 1, over: true, dead: null, turns: 1, lastMonth: 0,
+    card: {
+      kind: 'end',
+      lines: [{ sp: 'narr', t: '1947年5月3日。日本国憲法が施行された。' }],
+      choices: [{ i: 0, icon: '🗺️', label: '年表で振り返る', tone: 'safe' }],
+    },
+  },
+});
+await frame.locator('body').evaluate((el, raw) => {
+  localStorage.setItem('kiro10.save.v1', raw);
+}, endingSave);
+await page.locator('#game').evaluate((f) => { f.contentWindow.location.reload(); });
+await frame.locator('#cont').waitFor({ timeout: 30000 });
+await frame.locator('#cont').click();
+await frame.locator('#e-guide').waitFor({ timeout: 15000 });
+const endKicker = await frame.locator('.end .kicker').innerText();
+if (!endKicker.includes('終章')) throw new Error('did not reach ending: ' + endKicker);
+const guideLabel = await frame.locator('#e-guide').innerText();
+if (!guideLabel.includes('遊び方ガイド（公式）')) throw new Error('unexpected guide label: ' + guideLabel);
+
+const endingBtnShot = join(shotDir, 'plicy-ending-guide-btn.png');
+await page.screenshot({ path: endingBtnShot, fullPage: false });
+
+const guideOpened = await frame.locator('#e-guide').evaluate((el) => {
+  el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+  return !!document.getElementById('howto-panel');
+});
+if (!guideOpened) throw new Error('howto panel did not open on pointerup');
+
+const guidePanel = frame.locator('#howto-panel');
+await guidePanel.waitFor({ state: 'visible' });
+const guideUrlText = await frame.locator('#opanel-url').innerText();
+if (guideUrlText !== 'https://gamebar777.github.io/guides/showa-crossroads/how-to-play.html') {
+  throw new Error('unexpected guide url: ' + guideUrlText);
+}
+const guideQr = frame.locator('#howto-panel .opanel-qr');
+await guideQr.waitFor({ state: 'visible' });
+const guideQrOk = await guideQr.evaluate(async (img) => {
+  if (!img.complete) {
+    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('guide qr error')); });
+  }
+  return img.naturalWidth > 0 && img.naturalHeight > 0 && getComputedStyle(img).display !== 'none';
+});
+if (!guideQrOk) throw new Error('guide QR did not render');
+
+await page.waitForTimeout(500);
+await frame.locator('#opanel-copy').click();
+await frame.locator('#opanel-msg').filter({ hasText: /コピーしました|長押し/ }).waitFor({ timeout: 4000 });
+const guideMsg = await frame.locator('#opanel-msg').innerText();
+if (!guideMsg.includes('コピーしました') && !guideMsg.includes('長押し')) {
+  throw new Error('unexpected guide copy feedback: ' + guideMsg);
+}
+let guideCopied = null;
+try {
+  guideCopied = await page.evaluate(async () => {
+    const f = document.getElementById('game');
+    const win = f && f.contentWindow;
+    if (win && win.navigator.clipboard) return await win.navigator.clipboard.readText();
+    return await navigator.clipboard.readText();
+  });
+} catch { /* may be blocked */ }
+if (guideMsg.includes('コピーしました') && guideCopied && guideCopied !== 'https://gamebar777.github.io/guides/showa-crossroads/how-to-play.html') {
+  throw new Error('guide clipboard mismatch: ' + guideCopied);
+}
+
+const guidePopup = page.waitForEvent('popup', { timeout: 1500 }).then(p => p).catch(() => null);
+await frame.locator('#opanel-open').click();
+const guidePopped = await guidePopup;
+if (guidePopped) {
+  await guidePopped.close();
+  throw new Error('guide window.open should be blocked without allow-popups');
+}
+const guideOpenMsg = await frame.locator('#opanel-msg').innerText();
+if (!guideOpenMsg.includes('開けない場合はURLをコピー')) {
+  throw new Error('missing guide open fallback message: ' + guideOpenMsg);
+}
+
+const endingPanelShot = join(shotDir, 'plicy-ending-guide-panel.png');
+await page.screenshot({ path: endingPanelShot, fullPage: false });
 
 await browser.close();
 server.close();
@@ -214,7 +314,15 @@ const report = {
   clipboard: copied,
   openBlocked: true,
   openFallback: openMsg,
+  endingReached: true,
+  guidePointerupOpensPanel: true,
+  guideQrRendered: true,
+  guideCopyFeedback: guideMsg,
+  guideClipboard: guideCopied,
+  guideOpenBlocked: true,
+  guideOpenFallback: guideOpenMsg,
   screenshot: shot,
+  screenshots: [shot, officialShot, endingBtnShot, endingPanelShot],
   pageErrors: errors,
   failedRequests: failed.filter(u => !u.includes('favicon')),
 };

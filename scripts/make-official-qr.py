@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Generate scripts/official-qr.png for the official game page (no external APIs)."""
+"""Generate local QR PNGs for official pages (no external APIs)."""
 from pathlib import Path
 import subprocess
 import sys
 
-URL = "https://gamebar777.github.io/showa-crossroads/"
-OUT = Path(__file__).resolve().parent / "official-qr.png"
+ROOT = Path(__file__).resolve().parent
+CODES = [
+    ("https://gamebar777.github.io/showa-crossroads/", ROOT / "official-qr.png"),
+    ("https://gamebar777.github.io/guides/showa-crossroads/how-to-play.html", ROOT / "guide-qr.png"),
+]
 
 
 def main() -> None:
@@ -22,9 +25,10 @@ def main() -> None:
             subprocess.check_call([str(pip), "install", "-q", "segno"])
         subprocess.check_call([str(py), str(Path(__file__).resolve())])
         return
-    qr = segno.make(URL, error="m")
-    qr.save(OUT, scale=6, border=2, dark="#1b1712", light="#ffffff")
-    print(f"wrote {OUT} ({OUT.stat().st_size} bytes, {qr.designator})")
+    for url, out in CODES:
+        qr = segno.make(url, error="m")
+        qr.save(out, scale=6, border=2, dark="#1b1712", light="#ffffff")
+        print(f"wrote {out} ({out.stat().st_size} bytes, {qr.designator})")
 
 
 if __name__ == "__main__":

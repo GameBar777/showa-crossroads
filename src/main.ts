@@ -5,7 +5,7 @@ import { sfx, sound, setSound, setVolume, setMood, playScene, stopScene } from '
 import { pickSound } from './ui/soundmap';
 import { AUDIO_CREDITS } from './ui/audio-credits';
 import { loadManifest, pickAsset, pictureHtml, clipHtml, url, manifestNow } from './ui/media';
-import { portalLinkHtml, bindPortalLinks } from './ui/portal-link';
+import { portalLinkHtml, guideLinkHtml, bindPortalLinks } from './ui/portal-link';
 
 const app = document.getElementById('app')!;
 let st: State | null = null;
@@ -143,7 +143,7 @@ function play() {
     </article>`;
   }
   const ch = (c.choices || []).map((x: any) => `<button class="ch ${x.tone}" data-i="${x.i}" ${x.disabled ? 'disabled' : ''}><span class="ic">${x.icon}</span><span class="lb">${esc(x.label)}</span>${x.check ? '<span class="bd" title="能力判定">🎲</span>' : ''}${x.risky ? '<span class="bd risk" title="命の危険">☠</span>' : ''}</button>`).join('');
-  const portalEnd = kind === 'end' ? portalLinkHtml('ending') : '';
+  const portalEnd = kind === 'end' ? `${guideLinkHtml()}${portalLinkHtml('ending')}` : '';
   app.innerHTML = `<div class="play mode-${st.mode}">${hud()}<section class="stage">${body}</section><footer class="choices">${ch}${portalEnd}</footer></div>`;
   bindTools();
   bindPortalLinks();
